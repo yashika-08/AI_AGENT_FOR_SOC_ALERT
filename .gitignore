@@ -1,0 +1,23 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.idea/
+.vscode/
+*.log
+
+# MongoDB
+data/
+
+# Ollama cache
+ollama/
+
+# Reports
+*.pdf
+
+# Streamlit
+.streamlit/
+
+# OS
+.DS_Store
+Thumbs.db
