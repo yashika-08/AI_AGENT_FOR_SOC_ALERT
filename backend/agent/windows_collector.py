@@ -28,11 +28,22 @@ def get_recent_events(limit=50):
     for event in events[:limit]:
 
         logs.append(
-            {
-                "event_id": event.EventID,
-                "source": event.SourceName,
-                "record": event.RecordNumber
-            }
-        )
+    {
+        "event_id":
+            event.EventID & 0xFFFF,
+
+        "source":
+            event.SourceName,
+
+        "record":
+            event.RecordNumber,
+
+        "computer":
+            event.ComputerName,
+
+        "timestamp":
+            str(event.TimeGenerated)
+    }
+)
 
     return logs
