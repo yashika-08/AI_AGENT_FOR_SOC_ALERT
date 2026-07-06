@@ -14,8 +14,12 @@ from backend.mitre.incident_mitre_mapper import (
     aggregate_mitre
 )
 
-from backend.llm.incident_analyzer import (
-    analyze_incident
+from backend.llm.incident_prompt_builder import (
+    build_incident_prompt
+)
+
+from backend.llm.client import (
+    call_llm
 )
 
 logs = list(
@@ -38,9 +42,13 @@ mitre_info = aggregate_mitre(
     groups[first_key]
 )
 
-report = analyze_incident(
+prompt = build_incident_prompt(
     incident,
     mitre_info
+)
+
+report = call_llm(
+    prompt
 )
 
 print(report)

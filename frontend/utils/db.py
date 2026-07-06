@@ -7,3 +7,4 @@ client = MongoClient(
 db = client["soc_analyst"]
 
 logs_collection = db["logs"]
+alerts_collection = db["alerts"]

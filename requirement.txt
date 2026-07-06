@@ -13,3 +13,6 @@ sentence-transformers
 streamlit
 reportlab
 python-multipart
+ollama
+pywin32
+langgraph

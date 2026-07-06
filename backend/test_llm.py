@@ -10,8 +10,12 @@ from backend.mitre.mitre_mapper import (
     map_to_mitre
 )
 
-from backend.llm.soc_analyst import (
-    analyze_incident
+from backend.llm.prompt_builder import (
+    build_prompt
+)
+
+from backend.llm.client import (
+    call_llm
 )
 
 from backend.correlation.incident_selector import (
@@ -24,9 +28,13 @@ incident = create_incident(log)
 
 mitre_info = map_to_mitre(log)
 
-report = analyze_incident(
+prompt = build_prompt(
     incident,
     mitre_info
+)
+
+report = call_llm(
+    prompt
 )
 
 print(report)
