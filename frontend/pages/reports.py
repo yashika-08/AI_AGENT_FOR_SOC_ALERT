@@ -51,41 +51,37 @@ alerts_list = list(all_alerts.values())
 # 4. Auto-generate a sample report from offline datasets if list is empty
 if not alerts_list:
     st.info("No generated reports found in MongoDB or active session state. Generating a sample report from offline Sysmon telemetry...")
-    jsonl_files = glob.glob("datasets/sysmon/execution/*.jsonl")
-    if jsonl_files:
-        from backend.parsers.jsonl_parser import load_jsonl
-        from backend.parsers.normalizer import normalize_log
-        from backend.correlation.correlator import correlate_events
-        try:
-            raw_logs = load_jsonl(jsonl_files[0])
-            logs = [normalize_log(l, "execution") for l in raw_logs]
-            incident_groups = correlate_events(logs)
-            if incident_groups:
-                first_inc_id = list(incident_groups.keys())[0]
-                inc_logs = incident_groups[first_inc_id][:10]
-                
-                with st.spinner("Running LangGraph state machine..."):
-                    initial_state = {
-                        "logs": inc_logs,
-                        "incident_id": first_inc_id
-                    }
-                    result = app.invoke(initial_state)
-                    alert_payload = result.get("output")
-                    if alert_payload:
-                        st.session_state[f"alert_res_{first_inc_id}"] = alert_payload
-                        if mongodb_available:
-                            try:
-                                alerts_collection.replace_one(
-                                    {"alert_id": first_inc_id},
-                                    alert_payload,
-                                    upsert=True
-                                )
-                            except Exception:
-                                pass
-                        alerts_list = [alert_payload]
-                        all_alerts[first_inc_id] = alert_payload
-        except Exception as e:
-            st.error(f"Failed to auto-generate sample report: {e}")
+    from frontend.utils.db import load_logs_with_fallback
+    from backend.correlation.correlator import correlate_events
+    try:
+        logs, _ = load_logs_with_fallback()
+        incident_groups = correlate_events(logs)
+        if incident_groups:
+            first_inc_id = list(incident_groups.keys())[0]
+            inc_logs = incident_groups[first_inc_id][:10]
+            
+            with st.spinner("Running LangGraph state machine..."):
+                initial_state = {
+                    "logs": inc_logs,
+                    "incident_id": first_inc_id
+                }
+                result = app.invoke(initial_state)
+                alert_payload = result.get("output")
+                if alert_payload:
+                    st.session_state[f"alert_res_{first_inc_id}"] = alert_payload
+                    if mongodb_available:
+                        try:
+                            alerts_collection.replace_one(
+                                {"alert_id": first_inc_id},
+                                alert_payload,
+                                upsert=True
+                            )
+                        except Exception:
+                            pass
+                    alerts_list = [alert_payload]
+                    all_alerts[first_inc_id] = alert_payload
+    except Exception as e:
+        st.error(f"Failed to auto-generate sample report: {e}")
 
 # 5. Dashboard Summary Metrics
 st.markdown("### 🛡️ AI SOC Report Center")
@@ -158,18 +154,14 @@ with col_right:
             
             if not incident_logs:
                 # Try finding in offline logs
-                jsonl_files = glob.glob("datasets/sysmon/execution/*.jsonl")
-                if jsonl_files:
-                    from backend.parsers.jsonl_parser import load_jsonl
-                    from backend.parsers.normalizer import normalize_log
-                    from backend.correlation.correlator import correlate_events
-                    try:
-                        raw_logs = load_jsonl(jsonl_files[0])
-                        logs = [normalize_log(l, "execution") for l in raw_logs]
-                        incident_groups = correlate_events(logs)
-                        incident_logs = incident_groups.get(selected_id, [])
-                    except Exception:
-                        pass
+                from frontend.utils.db import load_logs_with_fallback
+                from backend.correlation.correlator import correlate_events
+                try:
+                    logs, _ = load_logs_with_fallback()
+                    incident_groups = correlate_events(logs)
+                    incident_logs = incident_groups.get(selected_id, [])
+                except Exception:
+                    pass
             
             if incident_logs:
                 with st.spinner("Executing agent graph to generate full report..."):

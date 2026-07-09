@@ -187,11 +187,18 @@ def llm_analysis_node(state: AgentState) -> Dict[str, Any]:
             "severity": severity,
             "attack_category": log.get("attack_category")
         }
-        single_mitre = {
-            "technique_id": mitre_info.get("technique_id") or "Unknown",
-            "technique_name": mitre_info.get("technique_name") or "Unknown",
-            "tactic": mitre_info.get("tactic") or "Unknown"
-        }
+        if isinstance(mitre_info, list):
+            single_mitre = {
+                "technique_id": ", ".join(m.get("technique_id", "Unknown") for m in mitre_info),
+                "technique_name": ", ".join(m.get("technique_name", "Unknown") for m in mitre_info),
+                "tactic": ", ".join(sorted(list(set(m.get("tactic", "Unknown") for m in mitre_info))))
+            }
+        else:
+            single_mitre = {
+                "technique_id": mitre_info.get("technique_id") or "Unknown",
+                "technique_name": mitre_info.get("technique_name") or "Unknown",
+                "tactic": mitre_info.get("tactic") or "Unknown"
+            }
         prompt = build_prompt(incident_data, single_mitre)
 
     # Call main LLM analysis
@@ -247,12 +254,15 @@ Report:
 
 # Node 4: Finalize Node
 def finalize_alert_node(state: AgentState) -> Dict[str, Any]:
-    mitre_info = state.get("mitre_info") or {}
+    mitre_info = state.get("mitre_info") or []
 
     # Standardize mitre tactics & techniques lists
-    if "techniques" in mitre_info:
+    if isinstance(mitre_info, dict) and "techniques" in mitre_info:
         mitre_techniques = mitre_info["techniques"]
         mitre_tactics = mitre_info["tactics"]
+    elif isinstance(mitre_info, list):
+        mitre_techniques = [m.get("technique_id") for m in mitre_info if m.get("technique_id") and m.get("technique_id") != "Unknown"]
+        mitre_tactics = list(set(m.get("tactic") for m in mitre_info if m.get("tactic") and m.get("tactic") != "Unknown"))
     else:
         tech_id = mitre_info.get("technique_id")
         tactic_name = mitre_info.get("tactic")

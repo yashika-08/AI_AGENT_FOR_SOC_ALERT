@@ -9,29 +9,15 @@ import pandas as pd
 # Add root folder to sys.path for absolute imports
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
-from frontend.utils.db import logs_collection, alerts_collection
+from frontend.utils.db import logs_collection, alerts_collection, load_logs_with_fallback
 from backend.correlation.correlator import correlate_events
 from backend.agent.graph import app
 from backend.mitre.mitre_mapper import map_to_mitre
 
 st.title("🚨 Incident Explorer & AI Investigation Workspace")
 
-# Load logs (support local offline mock logs if MongoDB is not available)
-logs = []
-mongodb_available = True
-try:
-    logs = list(logs_collection.find({}, {"_id": 0}))
-except Exception:
-    mongodb_available = False
-
-if not logs:
-    # Attempt to load from offline jsonl files
-    jsonl_files = glob.glob("datasets/sysmon/execution/*.jsonl")
-    if jsonl_files:
-        from backend.parsers.jsonl_parser import load_jsonl
-        from backend.parsers.normalizer import normalize_log
-        raw_logs = load_jsonl(jsonl_files[0])
-        logs = [normalize_log(l, "execution") for l in raw_logs]
+# Load logs
+logs, mongodb_available = load_logs_with_fallback()
 
 if not logs:
     st.error("No log database or raw logs found in the workspace directory.")
@@ -71,7 +57,7 @@ with col_left:
             "Events": len(events),
             "Host": events[0].get("hostname") or "unknown_host",
             "User": events[0].get("username") or "unknown_user",
-            "Techniques": list({map_to_mitre(e).get("technique_id") for e in events if map_to_mitre(e).get("technique_id") != "Unknown"})
+            "Techniques": list({m.get("technique_id") for e in events for m in map_to_mitre(e) if m.get("technique_id") != "Unknown"})
         })
 
     df = pd.DataFrame(incidents_summary)

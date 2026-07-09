@@ -13,9 +13,11 @@ logs = list(
 
 for log in logs:
 
-    result = map_to_mitre(log)
+    results = map_to_mitre(log)
 
-    if result["technique_id"] != "Unknown":
+    for result in results:
 
-        print("\nFound Mapping:")
-        print(result)
+        if result["technique_id"] != "Unknown":
+
+            print("\nFound Mapping:")
+            print(result)

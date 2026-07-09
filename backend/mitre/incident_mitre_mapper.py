@@ -10,21 +10,23 @@ def aggregate_mitre(logs):
 
     for log in logs:
 
-        result = map_to_mitre(log)
+        results = map_to_mitre(log)
 
-        if result["technique_id"] != "Unknown":
+        for result in results:
 
-            techniques.add(
-                result["technique_id"]
-            )
+            if result.get("technique_id") != "Unknown":
 
-            technique_names.add(
-                result["technique_name"]
-            )
+                techniques.add(
+                    result["technique_id"]
+                )
 
-            tactics.add(
-                result["tactic"]
-            )
+                technique_names.add(
+                    result["technique_name"]
+                )
+
+                tactics.add(
+                    result["tactic"]
+                )
 
     return {
         "techniques": list(techniques),

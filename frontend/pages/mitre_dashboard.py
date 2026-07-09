@@ -8,7 +8,7 @@ from collections import defaultdict
 # Add root folder to sys.path for absolute imports
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
-from frontend.utils.db import logs_collection
+from frontend.utils.db import logs_collection, load_logs_with_fallback
 from backend.correlation.correlator import correlate_events
 from backend.mitre.mitre_mapper import map_to_mitre
 
@@ -16,23 +16,7 @@ st.set_page_config(page_title="MITRE ATT&CK Dashboard", layout="wide")
 st.title("🛡️ MITRE ATT&CK Dashboard")
 
 # Load logs
-logs = []
-mongodb_available = True
-try:
-    logs = list(logs_collection.find({}, {"_id": 0}))
-except Exception:
-    mongodb_available = False
-
-if not logs:
-    jsonl_files = glob.glob("datasets/sysmon/**/*.jsonl", recursive=True)
-    if jsonl_files:
-        from backend.parsers.jsonl_parser import load_jsonl
-        from backend.parsers.normalizer import normalize_log
-        for file_path in jsonl_files:
-            category = os.path.basename(os.path.dirname(file_path))
-            raw_logs = load_jsonl(file_path)
-            if raw_logs:
-                logs.extend([normalize_log(l, category) for l in raw_logs])
+logs, mongodb_available = load_logs_with_fallback()
 
 if not logs:
     st.error("No log database or raw logs found in the workspace directory.")
@@ -50,17 +34,18 @@ tactic_counts = defaultdict(int)
 for incident_id, events in incident_groups.items():
     incident_techniques = set()
     for event in events:
-        mitre_info = map_to_mitre(event)
-        tech_id = mitre_info.get("technique_id")
-        
-        if tech_id and tech_id != "Unknown":
-            # Store metadata
-            if tech_id not in technique_meta:
-                technique_meta[tech_id] = {
-                    "name": mitre_info.get("technique_name"),
-                    "tactic": mitre_info.get("tactic")
-                }
-            incident_techniques.add(tech_id)
+        mitre_infos = map_to_mitre(event)
+        for mitre_info in mitre_infos:
+            tech_id = mitre_info.get("technique_id")
+            
+            if tech_id and tech_id != "Unknown":
+                # Store metadata
+                if tech_id not in technique_meta:
+                    technique_meta[tech_id] = {
+                        "name": mitre_info.get("technique_name"),
+                        "tactic": mitre_info.get("tactic")
+                    }
+                incident_techniques.add(tech_id)
             
     # Aggregate per incident
     for tech_id in incident_techniques:
