@@ -6,19 +6,68 @@ MITRE_RULES = {
         "technique_name": "PowerShell",
         "tactic": "Execution"
     },
-
+    "cmd.exe": {
+        "technique_id": "T1059.003",
+        "technique_name": "Windows Command Shell",
+        "tactic": "Execution"
+    },
+    
     # Credential Dumping
     "mimikatz": {
         "technique_id": "T1003",
         "technique_name": "Credential Dumping",
         "tactic": "Credential Access"
     },
+    "procdump": {
+        "technique_id": "T1003.001",
+        "technique_name": "LSASS Memory",
+        "tactic": "Credential Access"
+    },
 
-    # SharpView
+    # Discovery
     "sharpview": {
         "technique_id": "T1087",
         "technique_name": "Account Discovery",
         "tactic": "Discovery"
+    },
+    "whoami": {
+        "technique_id": "T1033",
+        "technique_name": "System Owner/User Discovery",
+        "tactic": "Discovery"
+    },
+    "ipconfig": {
+        "technique_id": "T1016",
+        "technique_name": "System Network Configuration Discovery",
+        "tactic": "Discovery"
+    },
+    "net.exe": {
+        "technique_id": "T1087",
+        "technique_name": "Account Discovery",
+        "tactic": "Discovery"
+    },
+
+    # Persistence
+    "schtasks": {
+        "technique_id": "T1053.005",
+        "technique_name": "Scheduled Task",
+        "tactic": "Persistence"
+    },
+    "reg.exe": {
+        "technique_id": "T1547.001",
+        "technique_name": "Registry Run Keys / Startup Folder",
+        "tactic": "Persistence"
+    },
+
+    # Lateral Movement
+    "psexec": {
+        "technique_id": "T1569.002",
+        "technique_name": "Service Execution",
+        "tactic": "Lateral Movement"
+    },
+    "wmic": {
+        "technique_id": "T1047",
+        "technique_name": "Windows Management Instrumentation",
+        "tactic": "Execution"
     }
 }
 

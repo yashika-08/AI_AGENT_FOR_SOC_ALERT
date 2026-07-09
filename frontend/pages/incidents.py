@@ -9,9 +9,10 @@ import pandas as pd
 # Add root folder to sys.path for absolute imports
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
-from utils.db import logs_collection, alerts_collection
+from frontend.utils.db import logs_collection, alerts_collection
 from backend.correlation.correlator import correlate_events
 from backend.agent.graph import app
+from backend.mitre.mitre_mapper import map_to_mitre
 
 st.title("🚨 Incident Explorer & AI Investigation Workspace")
 
@@ -69,7 +70,8 @@ with col_left:
             "Severity": final_severity,
             "Events": len(events),
             "Host": events[0].get("hostname") or "unknown_host",
-            "User": events[0].get("username") or "unknown_user"
+            "User": events[0].get("username") or "unknown_user",
+            "Techniques": list({map_to_mitre(e).get("technique_id") for e in events if map_to_mitre(e).get("technique_id") != "Unknown"})
         })
 
     df = pd.DataFrame(incidents_summary)
@@ -80,6 +82,12 @@ with col_left:
         ["All", "High", "Medium", "Low"],
         key="sev_filter"
     )
+
+    technique_filter = st.query_params.get("technique_id")
+    if technique_filter:
+        st.info(f"Filtering by MITRE Technique: **{technique_filter}**")
+        if not df.empty:
+            df = df[df["Techniques"].apply(lambda x: technique_filter in x)]
 
     if severity_filter != "All":
         df = df[df["Severity"] == severity_filter]

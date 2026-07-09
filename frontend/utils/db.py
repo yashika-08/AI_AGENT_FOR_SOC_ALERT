@@ -1,8 +1,11 @@
+import os
+from dotenv import load_dotenv
 from pymongo import MongoClient
 
-client = MongoClient(
-    "mongodb://localhost:27017/"
-)
+load_dotenv()
+
+mongo_uri = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
+client = MongoClient(mongo_uri)
 
 db = client["soc_analyst"]
 
