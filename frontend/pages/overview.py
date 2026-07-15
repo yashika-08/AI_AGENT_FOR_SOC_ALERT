@@ -1,43 +1,46 @@
 import streamlit as st
+import glob
+import os
+import sys
 
-from utils.db import logs_collection
+# Add root folder to sys.path for absolute imports
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
-# Total Logs
-total_logs = logs_collection.count_documents({})
+from frontend.utils.db import logs_collection, alerts_collection, load_logs_with_fallback
 
-# Total Incidents
-logs = list(
-    logs_collection.find(
-        {},
-        {"_id": 0}
-    )
-)
+# 1. Load logs with fallback
+logs, mongodb_available = load_logs_with_fallback()
+total_logs = len(logs)
 
-incident_groups = set()
+# 2. Correlate logs to incidents
+from backend.correlation.correlator import correlate_events
+incident_groups = correlate_events(logs)
+total_incidents = len(incident_groups)
 
-for log in logs:
+# 3. Detect Anomalies (from alerts database or session state)
+total_anomalies = 0
+if mongodb_available:
+    try:
+        import os
+        from dotenv import load_dotenv
+        from pymongo import MongoClient
+        load_dotenv()
+        mongo_uri = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
+        client = MongoClient(mongo_uri, serverSelectionTimeoutMS=1000)
+        db = client["soc_analyst"]
+        alerts_col = db["alerts"]
+        total_anomalies = alerts_col.count_documents({})
+    except Exception:
+        pass
 
-    hostname = (
-        log.get("hostname")
-        or "unknown_host"
-    )
+# Add any unique alerts generated in the active session
+session_alerts = set()
+for key, value in st.session_state.items():
+    if isinstance(key, str) and key.startswith("alert_res_") and value:
+        session_alerts.add(value.get("alert_id"))
 
-    username = (
-        log.get("username")
-        or "unknown_user"
-    )
-
-    incident_groups.add(
-        f"{hostname}_{username}"
-    )
-
-total_incidents = len(
-    incident_groups
-)
-
-# Anomalies
-# For now using the value from our AI model
-total_anomalies = 219
+if total_anomalies == 0:
+    total_anomalies = len(session_alerts)
 
 st.title("📊 Security Overview")
 

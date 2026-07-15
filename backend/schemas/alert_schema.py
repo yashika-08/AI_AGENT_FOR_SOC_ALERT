@@ -9,5 +9,8 @@ OUTPUT_SCHEMA = {
     "evidence": list,          # list of strings
     "recommended_action": str, # "Isolate Host" / "Force Password Reset" etc
     "reasoning_summary": str,
-    "analyst_decision": None   # filled in by human later
+    "analyst_decision": None,  # filled in by human later
+    "llm_report": str,         # persisted full analyst report text
+    "timestamp": str           # normalized event time / generation time
 }
+

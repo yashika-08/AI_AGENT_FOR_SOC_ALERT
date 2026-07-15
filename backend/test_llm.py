@@ -28,9 +28,18 @@ incident = create_incident(log)
 
 mitre_info = map_to_mitre(log)
 
+if isinstance(mitre_info, list):
+    single_mitre = {
+        "technique_id": ", ".join(m.get("technique_id", "Unknown") for m in mitre_info),
+        "technique_name": ", ".join(m.get("technique_name", "Unknown") for m in mitre_info),
+        "tactic": ", ".join(sorted(list(set(m.get("tactic", "Unknown") for m in mitre_info))))
+    }
+else:
+    single_mitre = mitre_info
+
 prompt = build_prompt(
     incident,
-    mitre_info
+    single_mitre
 )
 
 report = call_llm(

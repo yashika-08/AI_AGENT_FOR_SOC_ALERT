@@ -1,4 +1,8 @@
+import os
+from dotenv import load_dotenv
 import ollama
+
+load_dotenv()
 
 
 def explain_alert(alert):
@@ -30,8 +34,9 @@ Provide:
 Keep the response concise and clear, suitable for a SOC analyst to quickly understand the alert and take action.
 """
 
+    model_name = os.getenv("LLM_MODEL", "qwen3:8b")
     response = ollama.chat(
-        model="qwen3:8b",
+        model=model_name,
         messages=[
             {
                 "role": "user",

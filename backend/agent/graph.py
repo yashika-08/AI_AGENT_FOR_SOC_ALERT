@@ -12,6 +12,23 @@ from backend.mitre.incident_mitre_mapper import aggregate_mitre
 from backend.llm.prompt_builder import build_prompt
 from backend.llm.incident_prompt_builder import build_incident_prompt
 from backend.llm.client import call_llm
+import os
+import joblib
+
+# Load anomaly detection model at app startup
+MODEL_PATH = "backend/models/anomaly_detector.pkl"
+METADATA_PATH = "backend/models/process_freq.pkl"
+
+isolation_model = None
+process_freq = {}
+
+if os.path.exists(MODEL_PATH) and os.path.exists(METADATA_PATH):
+    try:
+        # Load from pkl once
+        isolation_model = joblib.load(MODEL_PATH)
+        process_freq = joblib.load(METADATA_PATH)
+    except Exception as e:
+        print(f"[WARNING] Failed to load anomaly detector model: {e}")
 
 
 # Define the Graph State Schema
@@ -102,6 +119,22 @@ def score_threat_node(state: AgentState) -> Dict[str, Any]:
             highest_breakdown = breakdown
             highest_evidence = evidence
 
+    # ML Anomaly Detector Integration
+    if logs and isolation_model is not None:
+        try:
+            from backend.detection.train_anomaly_detector import extract_incident_features, features_to_vector
+            feats = extract_incident_features(logs, process_freq)
+            vec = features_to_vector(feats)
+            anomaly_score = float(isolation_model.decision_function([vec])[0])
+            print(f"[DEBUG ML Score] Incident: {state.get('incident_id')} | Score: {anomaly_score:.4f}")
+            
+            if anomaly_score < -0.15:
+                highest_score = min(highest_score + 15, 100)
+                highest_breakdown["ml_anomaly_signal"] = 15
+                highest_evidence.append(f"ML anomaly detector flagged unusual behavior pattern (score {anomaly_score:.2f})")
+        except Exception:
+            pass
+
     # Map to final severity
     severity = "Low"
     if highest_score >= 80:
@@ -154,11 +187,18 @@ def llm_analysis_node(state: AgentState) -> Dict[str, Any]:
             "severity": severity,
             "attack_category": log.get("attack_category")
         }
-        single_mitre = {
-            "technique_id": mitre_info.get("technique_id") or "Unknown",
-            "technique_name": mitre_info.get("technique_name") or "Unknown",
-            "tactic": mitre_info.get("tactic") or "Unknown"
-        }
+        if isinstance(mitre_info, list):
+            single_mitre = {
+                "technique_id": ", ".join(m.get("technique_id", "Unknown") for m in mitre_info),
+                "technique_name": ", ".join(m.get("technique_name", "Unknown") for m in mitre_info),
+                "tactic": ", ".join(sorted(list(set(m.get("tactic", "Unknown") for m in mitre_info))))
+            }
+        else:
+            single_mitre = {
+                "technique_id": mitre_info.get("technique_id") or "Unknown",
+                "technique_name": mitre_info.get("technique_name") or "Unknown",
+                "tactic": mitre_info.get("tactic") or "Unknown"
+            }
         prompt = build_prompt(incident_data, single_mitre)
 
     # Call main LLM analysis
@@ -214,17 +254,29 @@ Report:
 
 # Node 4: Finalize Node
 def finalize_alert_node(state: AgentState) -> Dict[str, Any]:
-    mitre_info = state.get("mitre_info") or {}
+    mitre_info = state.get("mitre_info") or []
 
     # Standardize mitre tactics & techniques lists
-    if "techniques" in mitre_info:
+    if isinstance(mitre_info, dict) and "techniques" in mitre_info:
         mitre_techniques = mitre_info["techniques"]
         mitre_tactics = mitre_info["tactics"]
+    elif isinstance(mitre_info, list):
+        mitre_techniques = [m.get("technique_id") for m in mitre_info if m.get("technique_id") and m.get("technique_id") != "Unknown"]
+        mitre_tactics = list(set(m.get("tactic") for m in mitre_info if m.get("tactic") and m.get("tactic") != "Unknown"))
     else:
         tech_id = mitre_info.get("technique_id")
         tactic_name = mitre_info.get("tactic")
         mitre_techniques = [tech_id] if tech_id and tech_id != "Unknown" else []
         mitre_tactics = [tactic_name] if tactic_name and tactic_name != "Unknown" else []
+
+    # Get timestamp from the first log or fallback
+    logs = state.get("logs") or []
+    timestamp = "Unknown"
+    if logs:
+        timestamp = logs[0].get("timestamp") or "Unknown"
+    else:
+        import datetime
+        timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     output = {
         "alert_id": state.get("incident_id") or f"alert_{uuid.uuid4().hex[:8]}",
@@ -236,7 +288,9 @@ def finalize_alert_node(state: AgentState) -> Dict[str, Any]:
         "evidence": state.get("evidence") or [],
         "recommended_action": state.get("recommended_action") or "Investigate Process",
         "reasoning_summary": state.get("reasoning_summary") or "Alert compiled by SOC agent state machine.",
-        "analyst_decision": None
+        "analyst_decision": None,
+        "llm_report": state.get("llm_report") or "",
+        "timestamp": str(timestamp)
     }
 
     return {

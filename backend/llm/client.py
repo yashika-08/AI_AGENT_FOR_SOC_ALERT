@@ -1,7 +1,13 @@
+import os
+from dotenv import load_dotenv
 import ollama
 
+load_dotenv()
 
-def call_llm(prompt: str, model: str = "qwen3:8b") -> str:
+DEFAULT_MODEL = os.getenv("LLM_MODEL", "qwen3:8b")
+
+
+def call_llm(prompt: str, model: str = DEFAULT_MODEL) -> str:
     """
     Call Ollama model with the given prompt.
     If Ollama is not running, falls back to a smart mock response to prevent crashes.

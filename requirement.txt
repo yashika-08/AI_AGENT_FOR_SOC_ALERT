@@ -16,5 +16,3 @@ python-multipart
 ollama
 pywin32
 langgraph
-plotly
-python-dotenv
